@@ -76,6 +76,28 @@ export abstract class TabService<Doc>
 
   protected abstract loadPersistedState(): Promise<PersistableTabState<Doc> | null>
 
+  /**
+   * The document for the empty tab that replaces the last tab when it is
+   * closed. Returning `null` keeps the last tab open instead.
+   */
+  protected createDefaultDocument(): Doc | null {
+    return null
+  }
+
+  /**
+   * Whether closing this tab would change nothing visible: it is the only tab
+   * and already holds an untouched default document.
+   */
+  public isOnlyPristineTab(tabID: string): boolean {
+    if (this.tabOrdering.value.length !== 1) return false
+    const tab = this.tabMap.get(tabID)
+    return !!tab && this.isPristineDocument(tab.document)
+  }
+
+  protected isPristineDocument(_doc: Doc): boolean {
+    return false
+  }
+
   public createNewTab(document: Doc, switchToIt = true): HoppTab<Doc> {
     const id = this.generateNewTabID()
 
@@ -189,10 +211,17 @@ export abstract class TabService<Doc>
     }
 
     if (this.tabOrdering.value.length === 1) {
-      console.warn(
-        `Tried to close the only tab open, which is not allowed. (tab id: ${tabID})`
-      )
-      return false
+      // Like Postman: closing the last tab leaves a fresh, empty tab behind.
+      // Services without a default document keep refusing.
+      const defaultDocument = this.createDefaultDocument()
+      if (!defaultDocument) {
+        console.warn(
+          `Tried to close the only tab open, which is not allowed. (tab id: ${tabID})`
+        )
+        return false
+      }
+
+      this.createNewTab(defaultDocument, true)
     }
 
     const tabIndex = this.tabOrdering.value.indexOf(tabID)

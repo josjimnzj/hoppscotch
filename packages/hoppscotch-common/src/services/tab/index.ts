@@ -135,8 +135,18 @@ export interface TabService<Doc> {
    * Closes the tab with the specified ID.
    * @param tabID - The ID of the tab to close.
    */
-  /** @returns whether the tab was actually closed (refused for the last open tab) */
+  /**
+   * @returns whether the tab was actually closed. Closing the last open tab
+   * opens an empty default tab in its place; services without a default
+   * document refuse it instead.
+   */
   closeTab(tabID: string): boolean
+
+  /**
+   * Whether the tab is the only one open and holds an untouched default
+   * document, so closing it would change nothing visible.
+   */
+  isOnlyPristineTab(tabID: string): boolean
 
   /**
    * Closes all tabs except the one with the specified ID.

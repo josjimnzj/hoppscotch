@@ -15,7 +15,7 @@
             :id="tab.id"
             :key="tab.id"
             :label="getTabName(tab)"
-            :is-removable="activeTabs.length > 1"
+            :is-removable="!tabs.isOnlyPristineTab(tab.id)"
             :close-visibility="'hover'"
           >
             <template #tabhead>

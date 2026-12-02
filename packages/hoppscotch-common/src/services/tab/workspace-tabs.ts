@@ -1,6 +1,6 @@
 import { Container } from "dioc"
 import { computed, ref, readonly, type Ref } from "vue"
-import { cloneDeep } from "lodash-es"
+import { cloneDeep, isEqual, omit } from "lodash-es"
 import type { HoppGQLRequest, HoppRESTRequest } from "@hoppscotch/data"
 import { getDefaultRESTRequest } from "~/helpers/rest/default"
 import { HoppTabSaveContext, HoppTabDocument } from "~/helpers/tab/document"
@@ -125,6 +125,24 @@ export class WorkspaceTabsService extends TabService<HoppTabDocument> {
         if (stored) stored.protocolDrafts = entry.protocolDrafts
       }
     }
+  }
+
+  protected override createDefaultDocument(): HoppTabDocument {
+    return {
+      type: "request",
+      request: getDefaultRESTRequest(),
+      isDirty: false,
+    }
+  }
+
+  protected override isPristineDocument(doc: HoppTabDocument): boolean {
+    if (doc.type !== "request" || doc.isDirty || doc.saveContext) return false
+    // ids are generated per request, so they never match the default
+    const identity = ["id", "_ref_id"]
+    return isEqual(
+      omit(doc.request, identity),
+      omit(getDefaultRESTRequest(), identity)
+    )
   }
 
   /**

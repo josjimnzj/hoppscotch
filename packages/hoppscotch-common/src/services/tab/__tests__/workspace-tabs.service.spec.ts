@@ -336,4 +336,78 @@ describe("WorkspaceTabsService", () => {
       ).toEqual([])
     })
   })
+
+  describe("closing the last tab", () => {
+    it("replaces it with an empty Untitled request tab", () => {
+      const service = makeService()
+      const tabs = service.getActiveTabs()
+      const [only] = tabs.value
+
+      only.document = {
+        type: "request",
+        request: { ...getDefaultRESTRequest(), endpoint: "https://x.test" },
+        isDirty: true,
+      }
+
+      expect(service.closeTab(only.id)).toBe(true)
+      expect(tabs.value).toHaveLength(1)
+
+      const replacement = tabs.value[0]
+      expect(replacement.id).not.toEqual(only.id)
+      expect(service.currentTabID.value).toEqual(replacement.id)
+      expect(replacement.document.type).toEqual("request")
+      expect(replacement.document.isDirty).toBe(false)
+      expect(service.isOnlyPristineTab(replacement.id)).toBe(true)
+    })
+
+    it("can reopen the closed last tab", () => {
+      const service = makeService()
+      const [only] = service.getActiveTabs().value
+
+      service.closeTab(only.id)
+
+      expect(service.reopenClosedTab()).toBe(true)
+      expect(service.getActiveTabs().value.map((t) => t.id)).toContain(only.id)
+      expect(service.currentTabID.value).toEqual(only.id)
+    })
+  })
+
+  describe("isOnlyPristineTab", () => {
+    it("is false once there is more than one tab", () => {
+      const service = makeService()
+      const [first] = service.getActiveTabs().value
+      service.createNewTab({
+        type: "request",
+        request: getDefaultRESTRequest(),
+        isDirty: false,
+      })
+
+      expect(service.isOnlyPristineTab(first.id)).toBe(false)
+    })
+
+    it("is false for an edited, dirty or saved request", () => {
+      const service = makeService()
+      const [only] = service.getActiveTabs().value
+      expect(service.isOnlyPristineTab(only.id)).toBe(true)
+
+      only.document = {
+        type: "request",
+        request: { ...getDefaultRESTRequest(), method: "POST" },
+        isDirty: false,
+      }
+      expect(service.isOnlyPristineTab(only.id)).toBe(false)
+
+      only.document = {
+        type: "request",
+        request: getDefaultRESTRequest(),
+        isDirty: false,
+        saveContext: {
+          originLocation: "user-collection",
+          folderPath: "0",
+          requestIndex: 0,
+        },
+      }
+      expect(service.isOnlyPristineTab(only.id)).toBe(false)
+    })
+  })
 })
