@@ -1,4 +1,4 @@
-import { isEqual } from "lodash-es"
+import { isEqual, omit } from "lodash-es"
 import { getDefaultGQLRequest } from "~/helpers/graphql/default"
 import { HoppGQLDocument, HoppGQLSaveContext } from "~/helpers/graphql/document"
 import { TabService } from "./tab"
@@ -27,6 +27,24 @@ export class GQLTabService extends TabService<HoppGQLDocument> {
     })
 
     this.watchCurrentTabID()
+  }
+
+  protected override createDefaultDocument(): HoppGQLDocument {
+    return {
+      request: getDefaultGQLRequest(),
+      isDirty: false,
+      cursorPosition: 0,
+    }
+  }
+
+  protected override isPristineDocument(doc: HoppGQLDocument): boolean {
+    if (doc.isDirty || doc.saveContext) return false
+    // ids are generated per request, so they never match the default
+    const identity = ["id", "_ref_id"]
+    return isEqual(
+      omit(doc.request, identity),
+      omit(getDefaultGQLRequest(), identity)
+    )
   }
 
   // override persistableTabState to remove response from the document

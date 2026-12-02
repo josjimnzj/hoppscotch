@@ -18,7 +18,7 @@
             :id="tab.id"
             :key="'removable_tab_' + tab.id"
             :label="tab.document.request.name"
-            :is-removable="activeTabs.length > 1"
+            :is-removable="!tabs.isOnlyPristineTab(tab.id)"
             :close-visibility="'hover'"
           >
             <template #tabhead>

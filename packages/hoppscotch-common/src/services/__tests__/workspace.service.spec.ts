@@ -60,9 +60,12 @@ vi.mock("../tab/workspace-tabs", () => ({
     static readonly ID = "WORKSPACE_TABS_SERVICE"
 
     attachToWorkspace = vi.fn()
+    discardParkedWorkspaces = vi.fn()
+    getDirtyTabsCount = vi.fn(() => 0)
 
     onServiceInit = vi.fn()
   },
+  isTeamWorkspaceTabsKey: (key: string) => key.startsWith("team:"),
 }))
 
 describe("WorkspaceService", () => {

@@ -8,7 +8,10 @@ import { isEqual, min } from "lodash-es"
 import { applyLocalState } from "~/newstore/localstate"
 import { TeamCollectionsService } from "./team-collection.service"
 import { DocumentationService } from "./documentation.service"
-import { WorkspaceTabsService } from "./tab/workspace-tabs"
+import {
+  isTeamWorkspaceTabsKey,
+  WorkspaceTabsService,
+} from "./tab/workspace-tabs"
 import {
   getSelectedEnvironmentIndex,
   setSelectedEnvironmentIndex,
@@ -42,6 +45,16 @@ export type WorkspaceServiceEvent = {
 }
 
 /**
+ * Asked before a user-initiated workspace switch while the current workspace
+ * has unsaved tabs. Resolves to `null` to cancel the switch.
+ */
+export type UnsavedTabsSwitchConfirmer = (info: {
+  unsavedCount: number
+  from: Workspace
+  to: Workspace
+}) => Promise<{ keepUnsavedTabs: boolean } | null>
+
+/**
  * This services manages workspace related data and actions in Hoppscotch.
  */
 export class WorkspaceService extends Service<WorkspaceServiceEvent> {
@@ -53,6 +66,12 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
    * A readonly reference to the currently selected workspace
    */
   public currentWorkspace = readonly(this._currentWorkspace)
+
+  // Set on logout (or account change) until a user is signed in again:
+  // parked team tabs are dropped from the browser while it's set
+  private signedOut = false
+
+  private unsavedTabsSwitchConfirmer: UnsavedTabsSwitchConfirmer | null = null
 
   private teamListAdapterLocks = reactive(new Map<number, number | null>())
   private teamListAdapterLockTicker = 0 // Used to generate unique lock IDs
@@ -151,9 +170,21 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
           return
         }
 
-        // Keep the unified tab service aware of which workspace its tabs belong to.
-        // Today this is purely informational; future tab features may scope by workspace.
+        // Tabs are scoped per workspace. `changeWorkspace` already handed
+        // them over; this keeps the tab service in sync otherwise (no-op
+        // when the workspace's tabs are already shown)
         this.workspaceTabsService.attachToWorkspace(newWorkspace)
+
+        // Team tabs must not outlive the session in this browser
+        if (oldUser && (!user || user.uid !== oldUser.uid)) {
+          this.signedOut = true
+        }
+        if (this.signedOut) {
+          this.workspaceTabsService.discardParkedWorkspaces(
+            isTeamWorkspaceTabsKey
+          )
+        }
+        if (user) this.signedOut = false
 
         try {
           // Ensure authentication is ready before fetching docs
@@ -230,11 +261,63 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
    * reset.
    * @param workspace The new workspace
    */
-  public changeWorkspace(workspace: Workspace) {
+  public changeWorkspace(
+    workspace: Workspace,
+    options: { discardUnsavedTabs?: boolean } = {}
+  ) {
     if (isEqual(this._currentWorkspace.value, workspace)) return
 
     this.resetStaleTeamEnvironment(workspace)
     this._currentWorkspace.value = workspace
+
+    // Hand the tabs over right away (not in the deferred sync watcher): a
+    // caller that opens a tab right after switching expects it in the new
+    // workspace, not parked with the old one
+    this.workspaceTabsService.attachToWorkspace(workspace, {
+      discardUnsaved: options.discardUnsavedTabs,
+    })
+  }
+
+  /**
+   * Registers the UI that asks what to do with unsaved tabs before a
+   * user-initiated switch. Returns a function that unregisters it.
+   */
+  public setUnsavedTabsSwitchConfirmer(confirmer: UnsavedTabsSwitchConfirmer) {
+    this.unsavedTabsSwitchConfirmer = confirmer
+    return () => {
+      if (this.unsavedTabsSwitchConfirmer === confirmer) {
+        this.unsavedTabsSwitchConfirmer = null
+      }
+    }
+  }
+
+  /**
+   * A switch the user asked for: when the current workspace has unsaved
+   * tabs, asks first whether to keep them. Resolves to whether the switch
+   * happened.
+   */
+  public async requestWorkspaceChange(workspace: Workspace): Promise<boolean> {
+    if (isEqual(this._currentWorkspace.value, workspace)) return true
+
+    const unsavedCount = this.workspaceTabsService.getDirtyTabsCount()
+    const confirmer = this.unsavedTabsSwitchConfirmer
+
+    if (unsavedCount === 0 || !confirmer) {
+      this.changeWorkspace(workspace)
+      return true
+    }
+
+    const answer = await confirmer({
+      unsavedCount,
+      from: this._currentWorkspace.value,
+      to: workspace,
+    })
+    if (!answer) return false
+
+    this.changeWorkspace(workspace, {
+      discardUnsavedTabs: !answer.keepUnsavedTabs,
+    })
+    return true
   }
 
   /**
