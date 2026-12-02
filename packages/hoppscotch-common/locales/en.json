@@ -1984,7 +1984,11 @@
     "personal": "Personal Workspace",
     "other_workspaces": "My Workspaces",
     "team": "Workspace",
-    "title": "Workspaces"
+    "title": "Workspaces",
+    "unsaved_tabs_title": "Unsaved tabs",
+    "unsaved_tabs_body": "{count} tab(s) in {workspace} have unsaved changes. Tabs stay with their workspace and come back when you return to it.",
+    "keep_unsaved_tabs": "Keep unsaved tabs",
+    "switch": "Switch workspace"
   },
   "site_protection": {
     "login_to_continue": "Login to continue",

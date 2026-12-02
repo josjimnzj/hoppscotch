@@ -684,125 +684,132 @@ const GQLTabResponseEventSchema = z.union([
     .passthrough(),
 ])
 
-export const WORKSPACE_TABS_STATE_SCHEMA = z
-  .object({
-    lastActiveTabID: z.string(),
-    orderedDocs: z.array(
-      z.object({
-        tabID: z.string(),
-        // Opposite-protocol shadow drafts from the protocol switcher —
-        // modeled explicitly because safeParse strips unknown keys
-        protocolDrafts: z.optional(
-          z.object({
-            rest: z.optional(ProtocolDraftSchema(HoppRESTRequestSchema)),
-            gql: z.optional(ProtocolDraftSchema(HoppGQLRequestSchema)),
-          })
-        ),
-        doc: z.union([
-          z.object({
-            type: z.literal("test-runner").catch("test-runner"),
-            config: z.object({
-              delay: z.number(),
-              iterations: z.number(),
-              keepVariableValues: z.boolean(),
-              persistResponses: z.boolean(),
-              stopOnError: z.boolean(),
-              dataset: z.optional(TestRunnerDatasetSchema),
-            }),
-            status: z.enum(["idle", "running", "stopped", "error"]),
-            collection: HoppRESTCollectionSchema,
-            collectionType: z.enum(["my-collections", "team-collections"]),
-            collectionID: z.optional(z.string()),
-            resultCollection: z.optional(TestRunnerResultCollectionSchema),
-            iterationResults: z.optional(
-              z.array(
-                z
-                  .object({
-                    iteration: z.number(),
-                    // Current builds persist no iterations at all (see
-                    // `persistableTabState`); optional so states written by
-                    // earlier builds still validate — and when they carry
-                    // result trees, the runner fields survive the parse.
-                    resultCollection: z.optional(
-                      TestRunnerResultCollectionSchema
-                    ),
-                    meta: TestRunnerMetaSchema,
-                  })
-                  .strict()
-              )
-            ),
-            selectedIteration: z.optional(z.number()),
-            selectedRequestRefIds: z.optional(z.array(z.string())),
-            environmentName: z.optional(z.string()),
-            testRunnerMeta: TestRunnerMetaSchema,
-            request: z.nullable(
-              z.union([
-                entityReference(HoppRESTRequest),
-                entityReference(HoppGQLRequest),
-              ])
-            ),
-            response: z.nullable(HoppRESTResponseSchema),
-            testResults: z.optional(z.nullable(HoppTestResultSchema)),
-            isDirty: z.boolean(),
-            inheritedProperties: z.optional(HoppInheritedPropertySchema),
+const WorkspaceTabsCoreSchema = z.object({
+  lastActiveTabID: z.string(),
+  orderedDocs: z.array(
+    z.object({
+      tabID: z.string(),
+      // Opposite-protocol shadow drafts from the protocol switcher —
+      // modeled explicitly because safeParse strips unknown keys
+      protocolDrafts: z.optional(
+        z.object({
+          rest: z.optional(ProtocolDraftSchema(HoppRESTRequestSchema)),
+          gql: z.optional(ProtocolDraftSchema(HoppGQLRequestSchema)),
+        })
+      ),
+      doc: z.union([
+        z.object({
+          type: z.literal("test-runner").catch("test-runner"),
+          config: z.object({
+            delay: z.number(),
+            iterations: z.number(),
+            keepVariableValues: z.boolean(),
+            persistResponses: z.boolean(),
+            stopOnError: z.boolean(),
+            dataset: z.optional(TestRunnerDatasetSchema),
           }),
-          z.object({
-            // !Versioned entity
-            request: entityReference(HoppRESTRequest),
-            type: z.literal("request").catch("request"),
-            isDirty: z.boolean(),
-            saveContext: z.optional(HoppTabSaveContextSchema),
-            response: z.optional(z.nullable(HoppRESTResponseSchema)),
-            testResults: z.optional(z.nullable(HoppTestResultSchema)),
-            responseTabPreference: z.optional(z.string()),
-            optionTabPreference: z.optional(z.enum(validRestOperations)),
-            inheritedProperties: z.optional(HoppInheritedPropertySchema),
-            cancelFunction: z.optional(z.function()),
-          }),
-          z.object({
-            type: z.literal("example-response").catch("example-response"),
-            response: entityReference(HoppRESTRequestResponse),
-            saveContext: z.optional(HoppTabSaveContextSchema),
-            isDirty: z.boolean(),
-            inheritedProperties: z.optional(HoppInheritedPropertySchema),
-          }),
-          z.object({
-            // No `.catch()` on the new GQL literals — nothing legacy coerces
-            // into them, and a `.catch()` lets a corrupt gql-request doc
-            // silently morph into an empty gql-example-response doc.
-            type: z.literal("gql-request"),
-            request: entityReference(HoppGQLRequest),
-            isDirty: z.boolean(),
-            cursorPosition: z.optional(z.number()),
-            saveContext: z.optional(HoppTabSaveContextSchema),
-            // Field-level catch: a corrupt persisted response degrades to an
-            // empty panel rather than failing the whole tabs-state parse
-            response: z
-              .optional(z.nullable(z.array(GQLTabResponseEventSchema)))
-              .catch(null),
-            responseTabPreference: z.optional(z.string()),
-            optionTabPreference: z.optional(
-              z.enum([
-                "query",
-                "headers",
-                "variables",
-                "authorization",
-                "preRequestScript",
-                "tests",
-              ])
-            ),
-            testResults: z.optional(z.nullable(HoppTestResultSchema)),
-            inheritedProperties: z.optional(HoppInheritedPropertySchema),
-          }),
-          z.object({
-            type: z.literal("gql-example-response"),
-            response: z.nullable(entityReference(HoppGQLRequestResponse)),
-            saveContext: z.optional(HoppTabSaveContextSchema),
-            isDirty: z.boolean(),
-            inheritedProperties: z.optional(HoppInheritedPropertySchema),
-          }),
-        ]),
-      })
-    ),
-  })
-  .strict()
+          status: z.enum(["idle", "running", "stopped", "error"]),
+          collection: HoppRESTCollectionSchema,
+          collectionType: z.enum(["my-collections", "team-collections"]),
+          collectionID: z.optional(z.string()),
+          resultCollection: z.optional(TestRunnerResultCollectionSchema),
+          iterationResults: z.optional(
+            z.array(
+              z
+                .object({
+                  iteration: z.number(),
+                  // Current builds persist no iterations at all (see
+                  // `persistableTabState`); optional so states written by
+                  // earlier builds still validate — and when they carry
+                  // result trees, the runner fields survive the parse.
+                  resultCollection: z.optional(
+                    TestRunnerResultCollectionSchema
+                  ),
+                  meta: TestRunnerMetaSchema,
+                })
+                .strict()
+            )
+          ),
+          selectedIteration: z.optional(z.number()),
+          selectedRequestRefIds: z.optional(z.array(z.string())),
+          environmentName: z.optional(z.string()),
+          testRunnerMeta: TestRunnerMetaSchema,
+          request: z.nullable(
+            z.union([
+              entityReference(HoppRESTRequest),
+              entityReference(HoppGQLRequest),
+            ])
+          ),
+          response: z.nullable(HoppRESTResponseSchema),
+          testResults: z.optional(z.nullable(HoppTestResultSchema)),
+          isDirty: z.boolean(),
+          inheritedProperties: z.optional(HoppInheritedPropertySchema),
+        }),
+        z.object({
+          // !Versioned entity
+          request: entityReference(HoppRESTRequest),
+          type: z.literal("request").catch("request"),
+          isDirty: z.boolean(),
+          saveContext: z.optional(HoppTabSaveContextSchema),
+          response: z.optional(z.nullable(HoppRESTResponseSchema)),
+          testResults: z.optional(z.nullable(HoppTestResultSchema)),
+          responseTabPreference: z.optional(z.string()),
+          optionTabPreference: z.optional(z.enum(validRestOperations)),
+          inheritedProperties: z.optional(HoppInheritedPropertySchema),
+          cancelFunction: z.optional(z.function()),
+        }),
+        z.object({
+          type: z.literal("example-response").catch("example-response"),
+          response: entityReference(HoppRESTRequestResponse),
+          saveContext: z.optional(HoppTabSaveContextSchema),
+          isDirty: z.boolean(),
+          inheritedProperties: z.optional(HoppInheritedPropertySchema),
+        }),
+        z.object({
+          // No `.catch()` on the new GQL literals — nothing legacy coerces
+          // into them, and a `.catch()` lets a corrupt gql-request doc
+          // silently morph into an empty gql-example-response doc.
+          type: z.literal("gql-request"),
+          request: entityReference(HoppGQLRequest),
+          isDirty: z.boolean(),
+          cursorPosition: z.optional(z.number()),
+          saveContext: z.optional(HoppTabSaveContextSchema),
+          // Field-level catch: a corrupt persisted response degrades to an
+          // empty panel rather than failing the whole tabs-state parse
+          response: z
+            .optional(z.nullable(z.array(GQLTabResponseEventSchema)))
+            .catch(null),
+          responseTabPreference: z.optional(z.string()),
+          optionTabPreference: z.optional(
+            z.enum([
+              "query",
+              "headers",
+              "variables",
+              "authorization",
+              "preRequestScript",
+              "tests",
+            ])
+          ),
+          testResults: z.optional(z.nullable(HoppTestResultSchema)),
+          inheritedProperties: z.optional(HoppInheritedPropertySchema),
+        }),
+        z.object({
+          type: z.literal("gql-example-response"),
+          response: z.nullable(entityReference(HoppGQLRequestResponse)),
+          saveContext: z.optional(HoppTabSaveContextSchema),
+          isDirty: z.boolean(),
+          inheritedProperties: z.optional(HoppInheritedPropertySchema),
+        }),
+      ]),
+    })
+  ),
+})
+
+// One workspace's tabs at the top level (the visible workspace, named by
+// `workspaceKey`), plus the tabs of every other workspace the user has open
+export const WORKSPACE_TABS_STATE_SCHEMA = WorkspaceTabsCoreSchema.extend({
+  workspaceKey: z.optional(z.string()),
+  stashedWorkspaces: z.optional(
+    z.record(z.string(), WorkspaceTabsCoreSchema.strict())
+  ),
+}).strict()

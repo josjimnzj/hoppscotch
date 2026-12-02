@@ -63,6 +63,7 @@
       </Pane>
     </Splitpanes>
     <AppActionHandler />
+    <WorkspaceUnsavedTabsConfirm />
     <AppSpotlight :show="showSearch" @hide-modal="showSearch = false" />
     <AppSupport
       v-if="mdAndLarger"

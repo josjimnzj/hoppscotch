@@ -170,16 +170,30 @@ export abstract class TabService<Doc>
   public getTabRef(tabID: string) {
     return computed({
       get: () => {
-        const result = this.tabMap.get(tabID)
+        const result = this.findTab(tabID)
 
         if (result === undefined) throw new Error(`Invalid tab id: ${tabID}`)
 
         return result
       },
       set: (value) => {
-        return this.tabMap.set(tabID, value)
+        this.storeTab(tabID, value)
       },
     })
+  }
+
+  /**
+   * Looks a tab up by id. Subclasses that keep tabs outside `tabMap` (e.g.
+   * tabs of a workspace that isn't shown) extend this so refs held by
+   * in-flight work keep resolving.
+   */
+  protected findTab(tabID: string): HoppTab<Doc> | undefined {
+    return this.tabMap.get(tabID)
+  }
+
+  /** Writes a tab back wherever `findTab` found it. */
+  protected storeTab(tabID: string, tab: HoppTab<Doc>): void {
+    this.tabMap.set(tabID, tab)
   }
 
   public updateTab(tabUpdate: HoppTab<Doc>) {
@@ -428,7 +442,7 @@ export abstract class TabService<Doc>
       .map((tab) => this.getTabRef(tab.id))
   }
 
-  private generateNewTabID() {
+  protected generateNewTabID() {
     while (true) {
       const id = uuidV4()
 

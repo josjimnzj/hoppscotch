@@ -1901,7 +1901,11 @@
     "personal": "Mi espacio de trabajo",
     "other_workspaces": "Mis espacios de trabajo",
     "team": "Espacio de trabajo en equipo",
-    "title": "Espacios de trabajo"
+    "title": "Espacios de trabajo",
+    "unsaved_tabs_title": "Pestañas sin guardar",
+    "unsaved_tabs_body": "{count} pestaña(s) de {workspace} tienen cambios sin guardar. Las pestañas se quedan en su espacio de trabajo y vuelven cuando regreses a él.",
+    "keep_unsaved_tabs": "Conservar pestañas sin guardar",
+    "switch": "Cambiar de espacio de trabajo"
   },
   "site_protection": {
     "login_to_continue": "Iniciar sesión para continuar",

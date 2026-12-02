@@ -181,7 +181,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onBeforeUnmount, computed, nextTick } from "vue"
+import { ref, onMounted, onBeforeUnmount, computed, nextTick, watch } from "vue"
 import { generateUniqueRefId, safelyExtractRESTRequest } from "@hoppscotch/data"
 import { translateExtURLParams } from "~/helpers/RESTExtURLParams"
 import { useRoute } from "vue-router"
@@ -197,7 +197,10 @@ import { EnvironmentInspectorService } from "~/services/inspection/inspectors/en
 import { ResponseInspectorService } from "~/services/inspection/inspectors/response.inspector"
 import { ScriptingInterceptorInspectorService } from "~/services/inspection/inspectors/scripting-interceptor.inspector"
 import { cloneDeep } from "lodash-es"
-import { WorkspaceTabsService } from "~/services/tab/workspace-tabs"
+import {
+  getWorkspaceTabsKey,
+  WorkspaceTabsService,
+} from "~/services/tab/workspace-tabs"
 import { HoppTab } from "~/services/tab"
 import { HoppTabDocument } from "~/helpers/tab/document"
 import { ScrollService } from "~/services/scroll.service"
@@ -258,6 +261,19 @@ const contextMenu = ref<PopupDetails>({
 })
 
 const activeTabs = tabs.getActiveTabs()
+
+// Switching workspace hides the current tabs: drop their GQL connections
+// (poll timer, subscription socket) like closing them would. `sync` runs this
+// while the outgoing tabs are still the shown ones.
+watch(
+  () => getWorkspaceTabsKey(tabs.attachedWorkspace.value),
+  () => {
+    for (const tab of activeTabs.value) {
+      if (tab.document.type === "gql-request") gqlTabConn.cleanupTab(tab.id)
+    }
+  },
+  { flush: "sync" }
+)
 
 function bindRequestToURLParams() {
   const route = useRoute()

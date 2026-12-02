@@ -150,7 +150,7 @@ watch(myTeams, (teams) => {
     teamListFetched.value = true
     if (REMEMBERED_TEAM_ID.value && currentUser.value) {
       const team = teams.find((t) => t.id === REMEMBERED_TEAM_ID.value)
-      if (team) switchToTeamWorkspace(team)
+      if (team) restoreTeamWorkspace(team)
     }
   }
 })
@@ -166,21 +166,32 @@ const isActiveWorkspace = computed(() => (id: string) => {
   return workspace.value.teamID === id
 })
 
-const switchToTeamWorkspace = (team: GetMyTeamsQuery["myTeams"][number]) => {
+const teamWorkspace = (team: GetMyTeamsQuery["myTeams"][number]) => ({
+  teamID: team.id,
+  teamName: team.name,
+  type: "team" as const,
+  role: team.myRole,
+})
+
+// Restoring the remembered team on load isn't a user action: no prompt
+const restoreTeamWorkspace = (team: GetMyTeamsQuery["myTeams"][number]) => {
   REMEMBERED_TEAM_ID.value = team.id
-  workspaceService.changeWorkspace({
-    teamID: team.id,
-    teamName: team.name,
-    type: "team",
-    role: team.myRole,
-  })
+  workspaceService.changeWorkspace(teamWorkspace(team))
 }
 
-const switchToPersonalWorkspace = () => {
-  REMEMBERED_TEAM_ID.value = undefined
-  workspaceService.changeWorkspace({
-    type: "personal",
-  })
+// User-initiated switches ask what to do with unsaved tabs first
+const switchToTeamWorkspace = async (
+  team: GetMyTeamsQuery["myTeams"][number]
+) => {
+  if (await workspaceService.requestWorkspaceChange(teamWorkspace(team))) {
+    REMEMBERED_TEAM_ID.value = team.id
+  }
+}
+
+const switchToPersonalWorkspace = async () => {
+  if (await workspaceService.requestWorkspaceChange({ type: "personal" })) {
+    REMEMBERED_TEAM_ID.value = undefined
+  }
 }
 
 watch(

@@ -3,6 +3,7 @@ import { TestContainer } from "dioc/testing"
 
 import { getDefaultRESTRequest } from "~/helpers/rest/default"
 import { HoppTabSaveContext } from "~/helpers/tab/document"
+import { nextTick } from "vue"
 import { WorkspaceTabsService } from "../workspace-tabs"
 
 // The persistence import drags in stores with top-level side effects that
@@ -408,6 +409,185 @@ describe("WorkspaceTabsService", () => {
         },
       }
       expect(service.isOnlyPristineTab(only.id)).toBe(false)
+    })
+  })
+
+  describe("tabs per workspace", () => {
+    const teamA = {
+      type: "team" as const,
+      teamID: "A",
+      teamName: "Team A",
+      role: null,
+    }
+    const teamB = { ...teamA, teamID: "B", teamName: "Team B" }
+    const personal = { type: "personal" as const }
+
+    const openNamed = (service: WorkspaceTabsService, name: string) =>
+      service.createNewTab({
+        type: "request",
+        request: { ...getDefaultRESTRequest(), name },
+        isDirty: false,
+      })
+
+    const shownNames = (service: WorkspaceTabsService) =>
+      service
+        .getActiveTabs()
+        .value.map((tab) =>
+          tab.document.type === "request" ? tab.document.request.name : "?"
+        )
+
+    it("shows a fresh empty tab in a workspace opened for the first time", async () => {
+      const service = makeService()
+      openNamed(service, "personal-1")
+
+      service.attachToWorkspace(teamA)
+      await nextTick()
+
+      const tabs = service.getActiveTabs().value
+      expect(tabs).toHaveLength(1)
+      expect(service.isOnlyPristineTab(tabs[0].id)).toBe(true)
+    })
+
+    it("restores each workspace's tabs and active tab on return", async () => {
+      const service = makeService()
+      const p1 = openNamed(service, "personal-1")
+      openNamed(service, "personal-2")
+      service.setActiveTab(p1.id)
+
+      service.attachToWorkspace(teamA)
+      openNamed(service, "a-1")
+
+      service.attachToWorkspace(teamB)
+      openNamed(service, "b-1")
+
+      service.attachToWorkspace(personal)
+      await nextTick()
+      expect(shownNames(service)).toEqual([
+        "Untitled",
+        "personal-1",
+        "personal-2",
+      ])
+      expect(service.currentTabID.value).toEqual(p1.id)
+
+      service.attachToWorkspace(teamA)
+      await nextTick()
+      expect(shownNames(service)).toEqual(["Untitled", "a-1"])
+    })
+
+    it("keeps refs to a parked tab working", async () => {
+      const service = makeService()
+      const tab = openNamed(service, "running")
+      const ref = service.getTabRef(tab.id)
+
+      service.attachToWorkspace(teamA)
+      await nextTick()
+
+      // e.g. a response arriving for a request sent before the switch
+      ref.value.document.isDirty = true
+      expect(ref.value.document.isDirty).toBe(true)
+
+      service.attachToWorkspace(personal)
+      expect(service.getTabRef(tab.id).value.document.isDirty).toBe(true)
+    })
+
+    it("finds parked tabs by save context", () => {
+      const service = makeService()
+      const tab = openRequestTab(service, {
+        originLocation: "user-collection",
+        folderPath: "0",
+        requestIndex: 3,
+      })
+
+      service.attachToWorkspace(teamA)
+
+      expect(
+        service.getTabRefWithSaveContext({
+          originLocation: "user-collection",
+          folderPath: "0",
+          requestIndex: 3,
+        })?.value.id
+      ).toEqual(tab.id)
+    })
+
+    it("counts only the shown workspace's unsaved tabs", () => {
+      const service = makeService()
+      const tab = openNamed(service, "dirty")
+      tab.document.isDirty = true
+      expect(service.getDirtyTabsCount()).toBe(1)
+
+      service.attachToWorkspace(teamA)
+      expect(service.getDirtyTabsCount()).toBe(0)
+    })
+
+    it("drops unsaved tabs when asked to discard them", async () => {
+      const service = makeService()
+      openNamed(service, "saved")
+      const dirty = openNamed(service, "dirty")
+      service.getTabRef(dirty.id).value.document.isDirty = true
+
+      service.attachToWorkspace(teamA, { discardUnsaved: true })
+      service.attachToWorkspace(personal)
+      await nextTick()
+
+      expect(shownNames(service)).toEqual(["Untitled", "saved"])
+    })
+
+    it("discards parked team workspaces", async () => {
+      const service = makeService()
+      service.attachToWorkspace(teamA)
+      openNamed(service, "a-1")
+      service.attachToWorkspace(personal)
+
+      expect(service.getParkedWorkspaceKeys()).toEqual(["team:A"])
+      service.discardParkedWorkspaces((key) => key.startsWith("team:"))
+      expect(service.getParkedWorkspaceKeys()).toEqual([])
+
+      service.attachToWorkspace(teamA)
+      await nextTick()
+      expect(shownNames(service)).toEqual(["Untitled"])
+    })
+
+    it("persists every workspace and restores them", async () => {
+      const service = makeService()
+      openNamed(service, "personal-1")
+      service.attachToWorkspace(teamA)
+      openNamed(service, "a-1")
+
+      const saved = JSON.parse(
+        JSON.stringify(service.persistableTabState.value)
+      )
+      expect(saved.workspaceKey).toEqual("team:A")
+      expect(Object.keys(saved.stashedWorkspaces)).toEqual(["personal"])
+
+      // A reload starts in the personal workspace
+      const restored = makeService()
+      restored.loadTabsFromPersistedState(saved)
+      await nextTick()
+      expect(shownNames(restored)).toEqual(["Untitled", "personal-1"])
+
+      restored.attachToWorkspace(teamA)
+      await nextTick()
+      expect(shownNames(restored)).toEqual(["Untitled", "a-1"])
+    })
+
+    it("treats state saved before workspace scoping as personal", () => {
+      const service = makeService()
+      service.loadTabsFromPersistedState({
+        lastActiveTabID: "old",
+        orderedDocs: [
+          {
+            tabID: "old",
+            doc: {
+              type: "request",
+              request: { ...getDefaultRESTRequest(), name: "old" },
+              isDirty: false,
+            },
+          },
+        ],
+      })
+
+      expect(shownNames(service)).toEqual(["old"])
+      expect(service.getParkedWorkspaceKeys()).toEqual([])
     })
   })
 })
