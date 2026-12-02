@@ -67,10 +67,6 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
    */
   public currentWorkspace = readonly(this._currentWorkspace)
 
-  // Options for the tab hand-over of the switch in progress (read once by
-  // the workspace sync watcher)
-  private pendingSwitchOptions: { discardUnsaved?: boolean } = {}
-
   // Set on logout (or account change) until a user is signed in again:
   // parked team tabs are dropped from the browser while it's set
   private signedOut = false
@@ -174,11 +170,10 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
           return
         }
 
-        // Tabs are scoped per workspace: park the old workspace's tabs and
-        // show the new one's
-        const switchOptions = this.pendingSwitchOptions
-        this.pendingSwitchOptions = {}
-        this.workspaceTabsService.attachToWorkspace(newWorkspace, switchOptions)
+        // Tabs are scoped per workspace. `changeWorkspace` already handed
+        // them over; this keeps the tab service in sync otherwise (no-op
+        // when the workspace's tabs are already shown)
+        this.workspaceTabsService.attachToWorkspace(newWorkspace)
 
         // Team tabs must not outlive the session in this browser
         if (oldUser && (!user || user.uid !== oldUser.uid)) {
@@ -272,9 +267,15 @@ export class WorkspaceService extends Service<WorkspaceServiceEvent> {
   ) {
     if (isEqual(this._currentWorkspace.value, workspace)) return
 
-    this.pendingSwitchOptions = { discardUnsaved: options.discardUnsavedTabs }
     this.resetStaleTeamEnvironment(workspace)
     this._currentWorkspace.value = workspace
+
+    // Hand the tabs over right away (not in the deferred sync watcher): a
+    // caller that opens a tab right after switching expects it in the new
+    // workspace, not parked with the old one
+    this.workspaceTabsService.attachToWorkspace(workspace, {
+      discardUnsaved: options.discardUnsavedTabs,
+    })
   }
 
   /**
