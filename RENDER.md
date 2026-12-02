@@ -76,8 +76,24 @@ SMTP y el método de login se configuran en el onboarding de `/admin` (paso 4).
 5. Entrar en `/admin` con tu correo → llega el magic link. **El primer usuario que entra al admin queda como administrador.**
 6. Desde `/admin` → Users se puede invitar a más usuarios por correo.
 
+### Frontend propio (cambios en la app web)
+Render no puede compilar el monorepo (512 MB). El workflow
+[`build-web-overlay.yml`](./.github/workflows/build-web-overlay.yml) compila solo el
+frontend web (etapa `fe_builder` de `prod.Dockerfile`) en cada push a `main` que toque
+`packages/hoppscotch-common`, `hoppscotch-selfhost-web` u otras dependencias del frontend,
+lo publica como `ghcr.io/josjimnzj/hoppscotch-web:<sha>` y hace un commit que cambia la
+línea `FROM ... AS web` de `render/Dockerfile`. Ese commit dispara el despliegue en Render,
+que solo copia los estáticos sobre la imagen oficial. Backend y admin siguen siendo los oficiales.
+
+Una sola vez, tras la primera ejecución: en GitHub, *Packages → hoppscotch-web →
+Package settings → Change visibility → Public*, para que Render descargue la imagen sin
+credenciales (solo contiene HTML/JS estáticos). También se puede lanzar a mano desde
+*Actions → Build web overlay for Render → Run workflow*.
+
 ### Actualizar de versión
-Cambiar la etiqueta del `FROM` en `render/Dockerfile` (p. ej. `2026.12.0`) y hacer merge.
+Cambiar la etiqueta de los dos `FROM hoppscotch/hoppscotch:...` en `render/Dockerfile`
+(p. ej. `2026.12.0`), traer a este repo el código de esa misma versión y hacer merge: el
+frontend propio debe ser de la misma versión que el backend oficial.
 Las migraciones se aplican solas en el arranque.
 
 ### Problemas típicos

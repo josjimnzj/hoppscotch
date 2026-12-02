@@ -1,0 +1,74 @@
+name: "Build web overlay for Render"
+
+# Compila el frontend web de este repo, lo publica en GHCR y apunta render/Dockerfile
+# a esa imagen. Render solo descarga capas: no compila nada (ver RENDER.md).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/hoppscotch-common/**"
+      - "packages/hoppscotch-selfhost-web/**"
+      - "packages/hoppscotch-data/**"
+      - "packages/hoppscotch-kernel/**"
+      - "packages/hoppscotch-js-sandbox/**"
+      - "pnpm-lock.yaml"
+      - "prod.Dockerfile"
+      - "render/web/**"
+      - ".github/workflows/build-web-overlay.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-web-overlay
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/hoppscotch-web
+
+jobs:
+  build:
+    if: github.repository == 'josjimnzj/hoppscotch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup environment
+        run: cp .env.example .env
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/bake-action@v5
+        env:
+          TAG: ${{ github.sha }}
+        with:
+          files: render/web/docker-bake.hcl
+          targets: web
+          push: true
+          set: |
+            fe.cache-from=type=gha,scope=web-overlay
+            fe.cache-to=type=gha,scope=web-overlay,mode=max
+
+      - name: Point render/Dockerfile to the new image
+        run: |
+          sed -i -E "s|^FROM [^ ]+ AS web$|FROM ${WEB_IMAGE}:${GITHUB_SHA} AS web|" render/Dockerfile
+          grep -q "^FROM ${WEB_IMAGE}:${GITHUB_SHA} AS web$" render/Dockerfile
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(render): deploy web overlay ${GITHUB_SHA::7}"
+          git push origin HEAD:main
