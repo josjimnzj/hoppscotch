@@ -40,6 +40,7 @@ el bloqueo SMTP desaparece, pero el puerto 2525 sigue funcionando igual.
 | `TRUST_PROXY`         | Fijada      | `true` (Render va detrás de proxy). |
 | `PROXY_APP_URL`       | Fijada      | `https://proxy.hoppscotch.io`. |
 | `NODE_OPTIONS`        | Fijada      | `--max-old-space-size=320` para caber en 512 MB. |
+| `PRISMA_TX_TIMEOUT_MS`| No          | Límite de las transacciones de la BD en ms. Por defecto `60000` (la imagen oficial trae `10000`, parcheado en `render/Dockerfile`). |
 
 No hace falta definir `VITE_*`, `WHITELISTED_ORIGINS` ni `ENABLE_SUBPATH_BASED_ACCESS`:
 `render/start.sh` las calcula a partir de `APP_URL` o de `RENDER_EXTERNAL_URL` (que Render inyecta).
@@ -80,6 +81,7 @@ Cambiar la etiqueta del `FROM` en `render/Dockerfile` (p. ej. `2026.12.0`) y hac
 Las migraciones se aplican solas en el arranque.
 
 ### Problemas típicos
+- **Importar una colección falla con `team_coll/creation_failed`** y en los logs sale `P2003 Foreign key constraint violated` (`TeamRequest_collectionID_fkey` o `TeamCollection_parentID_fkey`): la transacción superó su límite de tiempo por la latencia con la BD. `render/Dockerfile` sube el límite a 60 s; si aún falla, subir `PRISMA_TX_TIMEOUT_MS` o poner Neon en la misma región que Render (Frankfurt).
 - **`sh: set -e; ...: not found` (exit 127)**: servicio creado con la versión anterior del blueprint (`runtime: image` + `dockerCommand`). Si el Blueprint no consigue pasar el servicio a `runtime: docker`, borrar el servicio y volver a aplicar el Blueprint.
 - **No llega el correo**: puerto distinto de 2525 en plan free (bloqueado por Render), o remitente no verificado en Brevo.
 - **`ENV_INVALID_DATA_ENCRYPTION_KEY`**: la clave no tiene 32 caracteres.
