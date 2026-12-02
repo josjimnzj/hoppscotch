@@ -2,9 +2,12 @@
   <div>
     <AppPaneLayout layout-id="http">
       <template #primary>
+        <!-- Remounted per workspace: the windows list keeps its tabs in
+             mount order, so swapping every tab at once would shuffle them -->
         <HoppSmartWindows
           v-if="currentTabID"
           :id="'rest_windows'"
+          :key="workspaceTabsKey"
           v-model="currentTabID"
           @remove-tab="removeTab"
           @add-tab="addNewTab"
@@ -262,11 +265,15 @@ const contextMenu = ref<PopupDetails>({
 
 const activeTabs = tabs.getActiveTabs()
 
+const workspaceTabsKey = computed(() =>
+  getWorkspaceTabsKey(tabs.attachedWorkspace.value)
+)
+
 // Switching workspace hides the current tabs: drop their GQL connections
 // (poll timer, subscription socket) like closing them would. `sync` runs this
 // while the outgoing tabs are still the shown ones.
 watch(
-  () => getWorkspaceTabsKey(tabs.attachedWorkspace.value),
+  workspaceTabsKey,
   () => {
     for (const tab of activeTabs.value) {
       if (tab.document.type === "gql-request") gqlTabConn.cleanupTab(tab.id)
