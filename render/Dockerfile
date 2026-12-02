@@ -3,7 +3,7 @@
 # Frontend web compilado desde este repo por .github/workflows/build-web-overlay.yml.
 # El workflow actualiza esta línea con el tag del commit compilado. Mientras apunte a la
 # imagen oficial, la copia de abajo deja el frontend oficial tal cual.
-FROM hoppscotch/hoppscotch:2026.11.1 AS web
+FROM ghcr.io/josjimnzj/hoppscotch-web:0dbd724cea3cea0d2928b664f08793dba4edd327 AS web
 
 FROM hoppscotch/hoppscotch:2026.11.1
 
