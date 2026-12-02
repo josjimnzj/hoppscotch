@@ -2,7 +2,8 @@
 
 Arquitectura: un único **Web Service** en Render con la imagen oficial AIO
 `hoppscotch/hoppscotch` (app + admin + backend detrás de Caddy, en un solo dominio)
-y **PostgreSQL en Neon (plan Free)**. Definido en [`render.yaml`](./render.yaml).
+y **PostgreSQL en Neon (plan Free)**. Definido en [`render.yaml`](./render.yaml); el arranque está en
+[`render/start.sh`](./render/start.sh), empaquetado sobre la imagen oficial por [`render/Dockerfile`](./render/Dockerfile).
 
 | Ruta        | Servicio                  |
 |-------------|---------------------------|
@@ -23,8 +24,8 @@ Por qué Neon y no otra:
 - **Supabase Free** pausa el proyecto tras 7 días sin actividad y su conexión directa es solo IPv6 (hay que usar su pooler). Más fricción con Prisma.
 - **Neon Free** no caduca, Prisma `migrate deploy` funciona con la conexión directa, y hay región Frankfurt (misma zona que el servicio de Render).
 
-Probado en local: imagen `2026.11.1` + Postgres 16, con el comando de `render.yaml`, límite de 512 MB:
-migraciones aplicadas, `/`, `/admin` y `/backend/ping` responden 200, consumo ~340 MB.
+Probado en local: `render/Dockerfile` (imagen `2026.11.1`) + Postgres 16, límite de 512 MB:
+migraciones aplicadas, `/`, `/admin` y `/backend/ping` responden 200, consumo ~340-400 MB.
 
 Para que no se duerma: cambiar `plan: free` a `0.5c-512mb` (de pago). Con el plan de pago
 el bloqueo SMTP desaparece, pero el puerto 2525 sigue funcionando igual.
@@ -41,7 +42,7 @@ el bloqueo SMTP desaparece, pero el puerto 2525 sigue funcionando igual.
 | `NODE_OPTIONS`        | Fijada      | `--max-old-space-size=320` para caber en 512 MB. |
 
 No hace falta definir `VITE_*`, `WHITELISTED_ORIGINS` ni `ENABLE_SUBPATH_BASED_ACCESS`:
-el `dockerCommand` las calcula a partir de `APP_URL` o de `RENDER_EXTERNAL_URL` (que Render inyecta).
+`render/start.sh` las calcula a partir de `APP_URL` o de `RENDER_EXTERNAL_URL` (que Render inyecta).
 
 **JWT / sesión / proveedores de login / SMTP no son variables de entorno** en esta versión.
 Los secretos JWT y de sesión se generan solos en el primer arranque y se guardan cifrados en la BD.
@@ -61,7 +62,7 @@ SMTP y el método de login se configuran en el onboarding de `/admin` (paso 4).
 1. <https://dashboard.render.com> → **New** → **Blueprint** → conectar `josjimnzj/hoppscotch` y la rama con este `render.yaml`.
 2. Rellenar `DATABASE_URL` y `DATA_ENCRYPTION_KEY` (y `APP_URL` solo si hay dominio propio) → **Apply**.
 3. Esperar el deploy. En los logs del primer arranque verás `Stopping app in 5 seconds...`: es normal,
-   el backend se reinicia una vez tras inicializar la configuración y el comando lo relanza solo.
+   el backend se reinicia una vez tras inicializar la configuración y `start.sh` lo relanza solo.
 
 ### 4. Onboarding (solo correo)
 1. Abrir `https://<servicio>.onrender.com/admin` → **Start Onboarding**.
@@ -75,10 +76,11 @@ SMTP y el método de login se configuran en el onboarding de `/admin` (paso 4).
 6. Desde `/admin` → Users se puede invitar a más usuarios por correo.
 
 ### Actualizar de versión
-Cambiar la etiqueta en `image.url` de `render.yaml` (p. ej. `2026.12.0`) y hacer merge.
+Cambiar la etiqueta del `FROM` en `render/Dockerfile` (p. ej. `2026.12.0`) y hacer merge.
 Las migraciones se aplican solas en el arranque.
 
 ### Problemas típicos
+- **`sh: set -e; ...: not found` (exit 127)**: servicio creado con la versión anterior del blueprint (`runtime: image` + `dockerCommand`). Si el Blueprint no consigue pasar el servicio a `runtime: docker`, borrar el servicio y volver a aplicar el Blueprint.
 - **No llega el correo**: puerto distinto de 2525 en plan free (bloqueado por Render), o remitente no verificado en Brevo.
 - **`ENV_INVALID_DATA_ENCRYPTION_KEY`**: la clave no tiene 32 caracteres.
 - **Migración falla con timeout / advisory lock**: estás usando la URL con `-pooler`; usa la directa.
