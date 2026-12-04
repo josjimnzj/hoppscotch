@@ -328,6 +328,19 @@
       "additional_claims": "Claims adicionales"
     }
   },
+  "backend_status": {
+    "checking": "Comprobando servidor",
+    "checking_hint": "Comprobando si el servidor responde",
+    "online": "Servidor en línea",
+    "online_hint": "El servidor y su base de datos responden",
+    "degraded": "Base de datos caída",
+    "degraded_hint": "El servidor responde pero no llega a su base de datos",
+    "offline": "Servidor caído",
+    "offline_hint": "El servidor no responde: está dormido, arrancando o caído",
+    "last_checked": "Última comprobación",
+    "last_online": "Último en línea",
+    "click_to_check": "Clic para comprobar ahora (también despierta un servidor dormido)"
+  },
   "collection": {
     "title": "Colección",
     "run": "Ejecutar colección",

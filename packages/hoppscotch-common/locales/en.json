@@ -328,6 +328,19 @@
       "additional_claims": "Additional Claims"
     }
   },
+  "backend_status": {
+    "checking": "Checking server",
+    "checking_hint": "Checking whether the server responds",
+    "online": "Server online",
+    "online_hint": "The server and its database are responding",
+    "degraded": "Database down",
+    "degraded_hint": "The server responds but cannot reach its database",
+    "offline": "Server offline",
+    "offline_hint": "The server does not respond: it is asleep, starting up or down",
+    "last_checked": "Last checked",
+    "last_online": "Last online",
+    "click_to_check": "Click to check now (also wakes up a sleeping server)"
+  },
   "collection": {
     "title": "Collection",
     "run": "Run Collection",

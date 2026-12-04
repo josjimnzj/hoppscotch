@@ -26,6 +26,7 @@
           :icon="IconCookie"
           @click="showCookiesModal = true"
         />
+        <AppBackendStatus />
       </div>
       <div class="flex">
         <tippy

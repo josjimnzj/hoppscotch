@@ -4,9 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log"
+	"sort"
 	"sync"
 	"time"
 )
@@ -44,7 +47,7 @@ func NewManager(
 
 	bundle := &Bundle{
 		Metadata: Metadata{
-			Version:   Version,
+			Version:   ContentVersion(files),
 			CreatedAt: time.Now().UTC(),
 			Signature: base64.StdEncoding.EncodeToString(signature),
 			Manifest:  Manifest{Files: files},
@@ -70,4 +73,25 @@ func (m *Manager) GetBundle() *Bundle {
 
 func (m *Manager) GetVerifyingKey() ed25519.PublicKey {
 	return m.verifyingKey
+}
+
+// ContentVersion returns Version plus a short digest of the bundle contents.
+//
+// The desktop app reuses its cached bundle while the reported version is
+// unchanged, so a fork that ships a different frontend on the same release
+// would never reach existing desktop installs. Deriving the version from the
+// file hashes makes every content change look like a new version.
+func ContentVersion(files []FileEntry) string {
+	sorted := make([]FileEntry, len(files))
+	copy(sorted, files)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Path < sorted[j].Path })
+
+	h := sha256.New()
+	for _, f := range sorted {
+		h.Write([]byte(f.Path))
+		h.Write([]byte{0})
+		h.Write([]byte(f.Hash))
+		h.Write([]byte{0})
+	}
+	return Version + "-" + hex.EncodeToString(h.Sum(nil))[:12]
 }
