@@ -62,6 +62,8 @@ jobs:
           set: |
             fe.cache-from=type=gha,scope=web-overlay
             fe.cache-to=type=gha,scope=web-overlay,mode=max
+            webapp_server.cache-from=type=gha,scope=web-overlay-webapp-server
+            webapp_server.cache-to=type=gha,scope=web-overlay-webapp-server,mode=max
 
       - name: Point render/Dockerfile to the new image
         run: |

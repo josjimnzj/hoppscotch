@@ -85,6 +85,20 @@ lo publica como `ghcr.io/josjimnzj/hoppscotch-web:<sha>` y hace un commit que ca
 línea `FROM ... AS web` de `render/Dockerfile`. Ese commit dispara el despliegue en Render,
 que solo copia los estáticos sobre la imagen oficial. Backend y admin siguen siendo los oficiales.
 
+La imagen incluye también el `webapp-server` de este repo, que sirve el frontend a la app
+de escritorio. La app de escritorio solo vuelve a descargar el frontend cuando cambia la
+versión del bundle; la oficial es fija (`2026.11.1`), así que este informa
+`2026.11.1-<hash del contenido>` y cada despliegue llega también al escritorio la próxima
+vez que se abre o se reconecta a la instancia.
+
+### Estado del servidor en la barra inferior
+La barra inferior muestra si el backend responde (`/backend/health`, que también hace ping a
+la BD): verde *Servidor en línea*, amarillo *Base de datos caída*, rojo *Servidor caído*
+(dormido, arrancando o caído). Comprueba cada 60 s si está en línea y cada 15 s si no,
+solo con la ventana visible. Un clic comprueba al momento y despierta un servicio dormido.
+Mientras la app está abierta y visible, estas comprobaciones mantienen despiertos Render y
+Neon (cuentan horas de cómputo).
+
 Una sola vez, tras la primera ejecución: en GitHub, *Packages → hoppscotch-web →
 Package settings → Change visibility → Public*, para que Render descargue la imagen sin
 credenciales (solo contiene HTML/JS estáticos). También se puede lanzar a mano desde

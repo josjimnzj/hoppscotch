@@ -20,5 +20,10 @@ RUN rm -rf /site/selfhost-web
 COPY --chown=root:0 --from=web /site/selfhost-web /site/selfhost-web
 RUN chmod -R g=rwX /site/selfhost-web
 
+# webapp-server de este repo: la app de escritorio solo vuelve a descargar el frontend
+# cuando cambia la versión del bundle, y la oficial es fija (2026.11.1). Esta la
+# deriva del contenido, así cada despliegue llega también al escritorio.
+COPY --chmod=755 --from=web /usr/local/bin/webapp-server /usr/local/bin/webapp-server
+
 COPY --chmod=755 start.sh /usr/local/bin/render-start.sh
 CMD ["/usr/local/bin/render-start.sh"]
